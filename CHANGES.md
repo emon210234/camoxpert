@@ -325,3 +325,36 @@ NEW: `tools/diagnose_maps.py` (CPU only, reads saved maps + GT): sanity re-compu
 (IoU < 0.5) and their share of the error, error split boundary band / object / background, oracles
 (binarise, perfect band, perfect outside-band), Sm by object size, pairwise correlation + mean-map
 ensemble, and an offline SIMULATION of logit-space upsampling (approximate; uint8 maps cap |z| at 6.2).
+
+## 13. H1 confirmed: logit-space upsampling, and what it changes (2026-11-29)
+Data: tools/eval.py --upsample logits on R0, R5, R7, R8 (commit 5b10799, clean; checkpoint sha256 and
+test-set fingerprints identical to the eval_single.json runs). Files: <run>/eval_single_logitup.json.
+Effect of logits-then-sigmoid vs sigmoid-then-resize (logitup minus probs), wFm:
+  ZoomNeXt family (336 grid):  R0 +.0010/+.0015/+.0027/+.0015, R8 identical to R0's deltas.
+  CamoXpert family (112 grid): R5 +.0083/+.0144/+.0242/+.0131, R7 +.0090/+.0143/+.0250/+.0139.
+  (CAMO/CHAMELEON/COD10K/NC4K). MAE improves ~.002 for R5/R7, ~.0002 for R0/R8. Sm changes < .002.
+=> ~10x larger for the 112-grid models, as predicted from the grid spacing in section 12. H1 holds: most of
+CamoXpert's wFm/MAE deficit under the default protocol came from blurring at evaluation time, not from the model.
+Under logitup, vs R0 (single seed):
+  R7  Sm +.0013/-.0001/+.0042/+.0028   wFm +.0012/+.0022/+.0113/+.0054   MAE +.0010/+.0007/-.0003/-.0001
+      meanEm and maxEm higher on 4/4.  -> meets the R9 rule of section 11 (Sm >= R0 and wFm, MAE within .003)
+      on 3 of 4 sets (CHAMELEON Sm is -.0001).
+  R5  Sm higher on 4/4, wFm 3/4 (CAMO -.0036), MAE worse on 4/4 by <= .0017.
+  R8  = R0 within .0034 everywhere (module transplant still null).
+NOT yet established: (a) single seed, differences of .001-.011; (b) R7 and R0 differ in the decoder AND the loss
+(R7 adds IoU .5, SSIM .3, edge .2, MoE aux .1), so the gain cannot yet be credited to the decoder;
+(c) the protocol: under the default (published) convention R0 still leads on wFm/MAE. Section 12's reporting
+rule stands: both protocols, every model. Justification for logitup = same order as the training loss.
+
+Declared 2026-11-29, BEFORE any further training:
+* Primary protocol for decisions and the main table from now on: --upsample logits (probs reported as well).
+* The method entry is R7 (CamoXpert + UAL), fixed now. R9 is NOT a candidate method; it is the attribution
+  control. This avoids choosing the method after seeing R9 or the seeds.
+* R9 (config unchanged, section 11) answers "decoder or loss?": R9 vs R8 have the same pixel loss.
+  - R9 >= R8 on Sm AND wFm on >= 3 of 4 sets (logitup) -> the gain is credited to the CamoXpert decoder.
+  - otherwise -> the gain may come from IoU/SSIM; the paper may then claim only "network + objective", and a
+    ZoomNeXt + IoU/SSIM control (R10) is needed before any decoder claim.
+* Seeds 1 and 2 for R0 and R7. "R7 > R0" is claimed on a set/metric only if the mean over seeds 0-2 is higher
+  AND the gap is larger than the larger of the two seed ranges (max - min); otherwise reported as a tie.
+* Run order (one script, tools/run_chain_p4.ps1): R9 s0, R0 s1, R7 s1, R0 s2, R7 s2 (~41 h GPU).
+  Each run is evaluated with BOTH protocols and --save-maps.
