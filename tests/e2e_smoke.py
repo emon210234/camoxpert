@@ -79,6 +79,11 @@ def main():
         run("tools/eval.py", "--run", a, "--device", "cpu", "--save-maps")
         if tag == "r5_camoxpert":
             run("tools/eval.py", "--run", a, "--device", "cpu", "--tta")
+            run("tools/eval.py", "--run", a, "--device", "cpu", "--upsample", "logits")
+            j0 = json.load(open(os.path.join(a, "eval_single.json")))
+            j1 = json.load(open(os.path.join(a, "eval_single_logitup.json")))
+            assert j1["upsample"] == "logits" and j0["upsample"] == "probs"
+            assert set(j0["results"]) == set(j1["results"])
         with open(os.path.join(a, "eval_single.json")) as f:
             rep = json.load(f)
         assert set(rep["results"]) == {"CAMO", "CHAMELEON", "COD10K", "NC4K"}

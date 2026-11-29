@@ -288,3 +288,40 @@ Checks (CPU, PyTorch 2.15): 35 unit tests pass, incl. `test_zoomnext_plus_withou
 (asw=False, brm=False gives bit-identical logits to ZoomNeXtB5 for the same seed) and output shapes.
 Not yet measured: GPU memory and speed on the VM (R0 peaked at 19.5 GB; the extra modules are small,
 but watch the first log lines).
+
+## 11. R9 = CamoXpert network + R8's pixel loss (2026-11-29, declared before training)
+Config `configs/r9_camoxpert_r8loss.py`. Network = R5 exactly. Loss: bce 1.0, ual 1.0 (cosine ramp),
+edge 0.2, aux 0.1, iou 0, ssim 0.
+Why: R5/R7 maps are ~2x "softer" than R0/R8 (share of pixels with p in 0.1-0.9). R7 showed UAL alone
+removes only part of it. The two remaining suspects are the decoder and the IoU+SSIM terms.
+* R9 - R7 isolates IoU + SSIM (only those two weights differ).
+* R9 - R8 isolates the decoder (same pixel loss; R8 has no MoE, so its aux term is irrelevant).
+Why IoU/SSIM can soften maps (hypothesis, to be tested): soft IoU = sum(p g) / (sum p + sum g - sum(p g))
+is a ratio over the whole image, so its gradient on one pixel is small once the region is mostly right,
+and it does not care whether a pixel is 0.6 or 0.99 as much as BCE does near the boundary; SSIM compares
+local means/variances, which a blurred map can match well. Neither term pushes p toward 0 or 1.
+Aux kept at 0.1: it is the MoE load-balancing term, 10 * mean_e (d_e - 1/E)^2 on batch-mean router
+weights; it never sees pixels, so it cannot change map softness. Removing it would add a confound.
+Pre-declared decision rule: see the config docstring.
+
+## 12. Train/eval mismatch in the upsampling order + diagnostics tool (2026-11-29)
+FOUND while reading the code (not a guess):
+* Training (`losses.py`, `_upsample`): logits z (G x G) are bilinearly upsampled to S x S FIRST, then
+  sigmoid:  p_train = sigmoid(up(z)).
+* Evaluation (`tools/eval.py`): sigmoid FIRST, then the probabilities are upsampled to the GT size:
+  p_eval = up(sigmoid(z)).
+These are different functions. Between two grid points with logits z1 = -6 and z2 = +6, up(sigmoid)
+is a straight ramp from 0.0025 to 0.9975, so ~80% of the gap has 0.1 < p < 0.9; sigmoid(up) is an S-curve
+with 0.1 < p < 0.9 only where |z| < 2.2, i.e. ~37% of the gap. The effect grows with the grid spacing:
+CamoXpert predicts on a 112 x 112 grid (stride 4 of the 448 input), ZoomNeXt on 336 x 336. So the eval
+protocol blurs CamoXpert's boundaries ~3x more than ZoomNeXt's. Hypothesis H1: this explains part or
+all of CamoXpert's "soft maps" and its wFm/MAE deficit (Sm is less sensitive to boundary blur).
+NEW: `tools/eval.py --upsample logits` resizes the logits to the GT size and THEN applies the sigmoid
+(the same order as the loss). Default stays `probs`, so every existing result is unchanged. Output files
+get the suffix `_logitup` (eval_single_logitup.json, maps_single_logitup/). e2e smoke test covers it.
+Reporting rule: if used in the paper, BOTH protocols are reported for EVERY model; the argument for the
+logits order is consistency with training, not the test score.
+NEW: `tools/diagnose_maps.py` (CPU only, reads saved maps + GT): sanity re-computation, failure share
+(IoU < 0.5) and their share of the error, error split boundary band / object / background, oracles
+(binarise, perfect band, perfect outside-band), Sm by object size, pairwise correlation + mean-map
+ensemble, and an offline SIMULATION of logit-space upsampling (approximate; uint8 maps cap |z| at 6.2).

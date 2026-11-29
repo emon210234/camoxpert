@@ -48,18 +48,21 @@ def _collate(batch):
 
 
 @torch.no_grad()
-def predict_probs(model, image, tta):
-    """image [B,3,S,S] in [0,1] -> list of probability maps [B,1,h,w] at the model's output
-    resolution: 1 map (single pass) or 6 maps (TTA). Each map is later resized ONCE, straight to
-    the GT size, and the maps are averaged there (as the legacy TTA code did)."""
+def predict_maps(model, image, tta, space="probs"):
+    """image [B,3,S,S] in [0,1] -> list of maps [B,1,h,w] at the model's output resolution:
+    1 map (single pass) or 6 maps (TTA). space="probs": the maps are sigmoid(logits) (the original
+    protocol); space="logits": the raw logits are returned and the sigmoid is applied AFTER the
+    resize to the GT size (same order as the training loss, see losses.py). Each map is resized
+    ONCE, straight to the GT size, and the maps are averaged there (as the legacy TTA code did)."""
+    act = (lambda z: z) if space == "logits" else (lambda z: z.sigmoid())
     if not tta:
-        return [model(image)["logits"].float().sigmoid()]
+        return [act(model(image)["logits"].float())]
     maps = []
     for s in TTA_SCALES:
         x = image if s == 1.0 else F.interpolate(image, scale_factor=s, mode="bilinear", align_corners=False)
         for flip in (False, True):
             xi = torch.flip(x, dims=[3]) if flip else x
-            p = model(xi)["logits"].float().sigmoid()
+            p = act(model(xi)["logits"].float())
             maps.append(torch.flip(p, dims=[3]) if flip else p)
     return maps
 
@@ -73,6 +76,10 @@ def main():
     ap.add_argument("--tta", action="store_true")
     ap.add_argument("--save-maps", action="store_true")
     ap.add_argument("--device", default="cuda")
+    ap.add_argument("--upsample", choices=["probs", "logits"], default="probs",
+                    help="probs (default, original protocol): sigmoid, then resize to GT. "
+                         "logits: resize the logits to GT, then sigmoid (matches the training loss). "
+                         "Output files get the suffix _logitup.")
     args = ap.parse_args()
 
     with open(os.path.join(args.run, "config.json"), encoding="utf-8") as f:
@@ -81,7 +88,7 @@ def main():
     root = args.data_root or cfg["data"]["root"]
     names = args.datasets or cfg["data"]["test_sets"]
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
-    tag = "tta" if args.tta else "single"
+    tag = ("tta" if args.tta else "single") + ("_logitup" if args.upsample == "logits" else "")
 
     model = build_model(cfg["model"], pretrained=False)
     state = torch.load(ckpt, map_location="cpu", weights_only=True)
@@ -96,7 +103,10 @@ def main():
         tta_scales=list(TTA_SCALES) if args.tta else None,
         input_size=cfg["data"]["size"],
         precision="float32",
-        protocol="sigmoid -> bilinear resize to GT size -> uint8 -> PySODMetrics (GT>128, per-image min-max)",
+        protocol=("sigmoid -> bilinear resize to GT size" if args.upsample == "probs"
+                  else "bilinear resize of LOGITS to GT size -> sigmoid")
+                 + " -> uint8 -> PySODMetrics (GT>128, per-image min-max)",
+        upsample=args.upsample,
         env=E.env_info(),
         git=E.git_info(ROOT),
         results={},
@@ -112,11 +122,13 @@ def main():
             os.makedirs(map_dir, exist_ok=True)
         t0 = time.time()
         for batch in tqdm(loader, desc=name, ncols=80):
-            maps = [m.cpu() for m in predict_probs(model, batch["image"].to(device), args.tta)]
+            maps = [m.cpu() for m in predict_maps(model, batch["image"].to(device), args.tta, args.upsample)]
             for i, (gt_path, n) in enumerate(zip(batch["gt_path"], batch["name"])):
                 gt = D.read_gray(gt_path)
-                p = torch.stack([F.interpolate(m[i : i + 1], size=gt.shape, mode="bilinear", align_corners=False)
-                                 for m in maps]).mean(0)[0, 0]
+                up = [F.interpolate(m[i : i + 1], size=gt.shape, mode="bilinear", align_corners=False) for m in maps]
+                if args.upsample == "logits":
+                    up = [u.sigmoid() for u in up]
+                p = torch.stack(up).mean(0)[0, 0]
                 pred = (p.clamp(0, 1).numpy() * 255).round().astype(np.uint8)
                 metrics.step(pred, gt)
                 if args.save_maps:
