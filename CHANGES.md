@@ -358,3 +358,40 @@ Declared 2026-11-29, BEFORE any further training:
   AND the gap is larger than the larger of the two seed ranges (max - min); otherwise reported as a tie.
 * Run order (one script, tools/run_chain_p4.ps1): R9 s0, R0 s1, R7 s1, R0 s2, R7 s2 (~41 h GPU).
   Each run is evaluated with BOTH protocols and --save-maps.
+
+## 14. R5 in the paper; optional R5 seeds (2026-11-29, before any P4 result)
+R5 (CamoXpert, no UAL) vs R0 has the largest and most stable Sm lead: logitup +.0031/+.0058/+.0061/+.0045,
+probs +.0035/+.0046/+.0039/+.0035 (it holds under BOTH protocols; R7's Sm lead does not survive on CHAMELEON).
+R5 also passes the section-11 rule on 3 of 4 sets under logitup (fails CAMO: wFm -.0036). R7 vs R5 (logitup):
+Sm lower on 4/4 (-.0017..-.0059), wFm higher on 3/4, MAE better on 4/4 -> UAL trades Sm for sharper maps.
+Declared: the main table reports BOTH R5 ("CamoXpert") and R7 ("CamoXpert + UAL"); neither is dropped after
+seeing seeds. R7 stays the entry for the decoder-vs-loss argument (it shares UAL with R0 and R8/R9).
+Optional tools/run_chain_p4b.ps1 = R5 seeds 1, 2 (~17 h), run after P4; same seed rule as section 13.
+Without it, R5's Sm lead is reported as single-seed.
+
+## 15. Audit after starting P4 (2026-11-29 12:40, before any P4 result)
+Checked: train.py (seed -> init, shuffle order, augmentation workers; --resume refuses a changed config;
+a crashed run resumes from the last finished epoch), losses.py, config overrides, eval.py, both chain scripts.
+CPU smoke test (PyTorch 2.15, pretrained=False, 224 px): r5, r7, r9, r11-r14, r0 build, run forward + loss +
+backward, every parameter gets a gradient (R0/R8: 12 tensors = ~100 weights of ZoomNeXt's video branch,
+unused in image mode, same as upstream). 45 unit tests pass.
+GAP FOUND: no component ablation of CamoXpert was planned after the matrix was trimmed (R1-R4, R1a, R1b not
+run). A method paper needs one. ADDED leave-one-out ablations of R7 (the method entry), declared before training:
+  R11 = R7 - GRU scans (use_scan=False)          R12 = R7 - MoE (use_moe=False, aux=0, no router)
+  R13 = R7 - ASW (asw=False)                     R14 = R7 - BRM (brm=False, edge=0, no edge head)
+  together with existing runs: R5 = R7 - UAL, R9 = R7 - IoU/SSIM.  -> one leave-one-out table, 6 rows.
+tools/run_chain_p4b.ps1 now = R11, R12, R13, R14, then R5 seeds 1, 2 (R5 seeds last: optional, can be stopped).
+Rules (declared now):
+* Noise yardstick = seed range (max - min over seeds 0-2) of R7 and of R0, per set and metric.
+* Ablation: a component "helps" on a set/metric only if removing it lowers the score by MORE than R7's seed range;
+  it is reported as helping overall only if that holds for Sm or wFm on >= 3 of 4 sets. Else "no measurable effect"
+  (single-seed ablations; stated in the paper).
+* R9 vs R8 (section 13) is single-seed too: a set counts as "R9 better" only if the gap exceeds R0's seed range.
+  If neither direction clears the noise on >= 3 sets -> "decoder and loss effects cannot be separated at this noise
+  level"; the paper then claims only "network + training objective", without running R10.
+* Literature comparison table: published numbers use each paper's own protocol; ours are shown under BOTH protocols
+  and labelled. No mixing without a label.
+TODO after both chains (GPU idle): tools/profile_model.py for r0, r7, r8 (params, GFLOPs, FPS table; R5 done).
+TODO (docs only, after the chains): engine.seed_everything docstring still says cudnn.benchmark stays on; it is off
+(_base.py, section 8). Paper text: runs with the same seed are close but not bit-identical.
+Do NOT git pull on the VM while a chain runs (the later runs in a chain import the code fresh).
