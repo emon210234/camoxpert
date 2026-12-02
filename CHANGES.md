@@ -395,3 +395,40 @@ TODO after both chains (GPU idle): tools/profile_model.py for r0, r7, r8 (params
 TODO (docs only, after the chains): engine.seed_everything docstring still says cudnn.benchmark stays on; it is off
 (_base.py, section 8). Paper text: runs with the same seed are close but not bit-identical.
 Do NOT git pull on the VM while a chain runs (the later runs in a chain import the code fresh).
+
+## 16. Gate A: aggregate rule + tools/seed_analysis.py (2026-12-02, BEFORE reading the P4 seed results)
+P4 copied to the laptop (R9 s0, R0 s1/s2, R7 s1/s2: JSON + logs only). Integrity checked: 60,600 iterations each,
+eval checkpoint sha256 = train_summary sha256, same train fingerprint (9b3af388) and test fingerprints as all
+earlier runs, configs differ from their s0 twin only in "seed". Code between the s0 commits (1c37007, a226344)
+and the seed commit 4a7ef07 differs only by the added R8 class -> R0/R7 seeds ran on identical training code.
+R7 s2 train_summary "hours" = 0.71 counts only the part after the reboot resume (section HANDOFF 2026-12-01);
+use R7 s0/s1 for training time.
+Sections 13/15 decide per set and metric. Missing until now: when is R7 better than R0 OVERALL? Declared now,
+copying the ablation rule of section 15:
+* "R7 > R0 overall" iff, for Sm or for wFm, R7 wins (section-13 rule: seed-mean higher by more than the larger
+  seed range) on >= 3 of 4 sets. Same rule with roles swapped for "R0 > R7 overall".
+* Branch (PAPER_WRITING_DESIGN 3): R7 not > R0 overall -> T (controlled analysis). R7 > R0 overall AND R9 better
+  than R8 beyond R0's seed range on Sm AND wFm on >= 3 of 4 sets -> M (decoder credited). Otherwise -> N
+  ("network + training objective"; no R10, section 15).
+* Primary protocol: logits (section 13). The same analysis is run on probs and reported, not used to decide.
+tools/seed_analysis.py applies these rules (standard library only; tests in tests/test_seed_analysis.py).
+Note: Claude saw R9's logits-protocol numbers while checking the JSON format, before writing this section;
+the R0/R7 seed results were not read.
+
+## 17. Accuracy-led framing + R10 (2026-12-02, declared BEFORE R10 is trained)
+User decision (design: _workspace/DESIGN_ADDENDUM_B.md): the paper is accuracy-led, not the "branch T" analysis
+framing of section 16 (section 16 stays as the record). Headline claim, per set by the section-13 rule, logits
+protocol: CamoXpert (network + training objective) beats its ZoomNeXt-B5 baseline in the identical pipeline on
+COD10K and NC4K beyond seed variation, ties on CAMO and CHAMELEON. Sm wins hold under both protocols; wFm wins only
+under logits; probs results reported in full. Not allowed: "state of the art", "all benchmarks", module/decoder credit
+unless R10 gives it.
+R10 = configs/r10_zoomnext_iou_ssim.py = R0 + loss iou 0.5, ssim 0.3 (edge 0, aux 0: ZoomNeXt has no edge head or
+router), seed 0. Runs AFTER the P4b chain finishes (nothing interrupts P4b).
+Rules ("wins" = Sm or wFm beyond noise on >= 3 of 4 sets, as section 16):
+  noise R10 vs R0 = R0 seed range; noise R7 vs R10 = max(R7 range, R0 range).
+  R0 wins over R10                          -> "hurts": IoU/SSIM hurt ZoomNeXt; gain is CamoXpert-specific.
+  R10 wins over R0, R7 not over R10         -> "transfers": the objective is the contribution; lifts two networks.
+  R10 wins over R0, R7 wins over R10        -> "both": network and objective both contribute.
+  R10 not over R0, R7 wins over R10         -> "needs_both": gain needs CamoXpert network + objective together.
+  R10 not over R0, R7 not over R10          -> "inconclusive" at this noise level.
+("hurts" is checked first.) Reported whatever it shows; seed_analysis.py computes it (tests: test_seed_analysis.py).
