@@ -444,3 +444,14 @@ These changes do not affect any trained model or any eval JSON; they only read r
   (torch-free, 6 tests). Note: `"mode": "single_logitup"` already worked before (the file name is built from the
   mode); the test now pins it.
 * `.gitignore`: `.venv-laptop/` (torch-free test environment on the laptop).
+* `tools/check_manuscript.py` (NEW, plan task C3): `check(paper_dir, results_dirs, refs_check, extra_json=())`
+  -> list of problems; CLI exits 1 if any. Checks (a) every decimal below 1 and every percentage with 1-2 decimals
+  in main.tex / sections / highlights against the result JSON files (3-4 decimals; |value|, so signed differences
+  from analysis JSONs count), else it must be in paper_v2/numbers_allow.txt with its source; (b) banned terms
+  (also in figures/src); (c) JVCI limits (abstract <= 250 words, 1-7 keywords, 3-5 highlights <= 85 chars);
+  (d) every \cite key and (e) every references_v2.bib entry VERIFIED in _workspace/REFS_CHECK.md. LaTeX comments
+  are ignored. Known limit: a hyper-parameter with 3-4 decimals (e.g. beta2 = 0.999) passes if some JSON value
+  happens to round to it; that is harmless (it is a true number either way) but the check cannot tell results
+  from settings. Tests: `tests/test_check_manuscript.py` (torch-free, 15 tests).
+  First run on paper_v2 (2026-12-02): 25 hyper-parameter tokens -> numbers_allow.txt (each with its code source);
+  remaining: keywords and highlights still empty (task C21).
