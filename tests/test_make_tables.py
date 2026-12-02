@@ -90,3 +90,23 @@ def test_marks_off_removes_bold_and_underline(tmp_path):
     spec = spec_for([{"label": "A", "runs": [a]}, {"label": "B", "runs": [b]}], marks=False)
     tex = MT.build_table(spec, str(tmp_path))
     assert r"\textbf" not in tex and r"\underline" not in tex
+
+
+def test_layout_by_dataset_puts_sets_in_row_blocks(tmp_path):
+    a = make_run(tmp_path, "a", "single_logitup", sm=0.80, mae=0.040)
+    b = make_run(tmp_path, "b", "single_logitup", sm=0.90, mae=0.050)
+    spec = spec_for([{"label": "A", "runs": [a]}, {"label": "B", "runs": [b]}], layout="by_dataset", marks=False)
+    lines = MT.build_table(spec, str(tmp_path)).splitlines()
+    assert r"\begin{tabular}{llcc}" in lines
+    header = next(ln for ln in lines if ln.startswith("Set & Method"))
+    assert r"$S_\alpha\uparrow$" in header and r"$M\downarrow$" in header
+    body = [ln for ln in lines if " & A & " in ln or " & B & " in ln]
+    assert len(body) == 2 * len(SETS)
+    first_camo = next(ln for ln in lines if ln.startswith(r"\multirow{2}{*}{CAMO}"))
+    assert "& A & 0.800 & 0.040" in first_camo
+
+
+def test_unknown_layout_is_rejected(tmp_path):
+    a = make_run(tmp_path, "a", "single_logitup", sm=0.80)
+    with pytest.raises(ValueError, match="layout"):
+        MT.build_table(spec_for([{"label": "A", "runs": [a]}], layout="sideways"), str(tmp_path))

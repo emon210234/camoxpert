@@ -483,3 +483,7 @@ ocite and
     build_table() makes from that spec now (catches hand-edited or stale tables). Run the checker from camoxpert/.
   Known limits kept: signs are ignored (a difference may be written either way round); a number with a unit glued
   to it ("0.891ms") is not read. Tests: 14 more in tests/test_check_manuscript.py (29 in the file; suite 60).
+* `tools/make_tables.py` (3rd change, same day): `"layout": "by_dataset"` (one block of rows per test set, metrics
+  as columns). The 16-column "wide" layout had to be shrunk to about half size to fit one text column and was not
+  readable. Default stays "wide"; an unknown layout is an error. Tests: 2 more in tests/test_make_tables.py (10).
+  Paper specs now use by_dataset, 4 decimals (prose gaps are quoted at 4 decimals) and short row labels.
