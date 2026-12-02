@@ -453,8 +453,33 @@ These changes do not affect any trained model or any eval JSON; they only read r
   are ignored. Known limit: a hyper-parameter with 3-4 decimals (e.g. beta2 = 0.999) passes if some JSON value
   happens to round to it; that is harmless (it is a true number either way) but the check cannot tell results
   from settings. Tests: `tests/test_check_manuscript.py` (torch-free, 15 tests).
-  First run on paper_v2 (2026-12-02): 25 hyper-parameter tokens -> numbers_allow.txt (each with its code source);
+  First run on paper_v2 (2026-12-02): 10 hyper-parameter tokens (about 25 occurrences) -> numbers_allow.txt (each with its code source);
   remaining: keywords and highlights still empty (task C21).
 * `tools/make_tables.py` (2nd change, same day): `"range_digits"` (ranges below 0.0005 printed as "(0.000)" with 3
   decimals, which hides the real spread) and `"marks": false` (bold "best" would highlight gaps that the seed rule
   calls ties). Tests: 2 more in tests/test_make_tables.py. Paper table specs: paper_v2/tables/specs/*.json.
+* `tools/check_manuscript.py` (3rd change, same day, after a fresh-context review of this branch). The review
+  showed that the first version was too weak as a gate: it pooled EVERY number of every run JSON (configs too),
+  and that pool accepted 56% of all 3-decimal values in [0.700, 0.950), so about 4 in 5 typed typos of a real
+  result passed. Changes:
+  - Pool = only the "results" of eval_*.json + the --extra-json files (config numbers no longer back prose; beta2
+    0.999 etc. are now in numbers_allow.txt with their source). The CLI prints the pool's coverage.
+  - Source annotations: a LaTeX comment "% src: <run>/<file>:<dotted.path>" (";" for several) binds the numbers
+    of that line to the named values; an unknown path is a problem. --strict requires one on every number that is
+    not allow-listed. Result numbers in the paper are written with annotations from now on.
+  - Decimals >= 1 are checked too (FPS, params, "points" = 100 x value); version strings x.y.z are skipped;
+    two-part versions (Python 3.11, CUDA 12.6) are in the allow-list.
+  - Percentages: "84.9~\%", "84.9\,\%", "$84.9$\%", "
+um{84.9}\%", "84.9{\%}", ".5\%", "84.9 percent".
+  - highlights.txt is read raw (a bare "%" is a percent sign there, not a comment) and checked for numbers and
+    banned terms; a byte-order mark is not counted as a character.
+  - \cite keys and banned terms are searched in the joined file, so a split over two lines is found; 
+ocite and
+    "\cite {key}" count.
+  - A REFS_CHECK status must START with VERIFIED ("NOT VERIFIED", "pending: to be VERIFIED" no longer pass);
+    REFS_CHECK row skurowski2017chameleon reworded to "VERIFIED (NOTE: ...)".
+  - Missing abstract and missing references_v2.bib are problems.
+  - (f) NEW: every tables/*.tex must carry make_tables' header, have tables/specs/<name>.json, and equal what
+    build_table() makes from that spec now (catches hand-edited or stale tables). Run the checker from camoxpert/.
+  Known limits kept: signs are ignored (a difference may be written either way round); a number with a unit glued
+  to it ("0.891ms") is not read. Tests: 14 more in tests/test_check_manuscript.py (29 in the file; suite 60).
