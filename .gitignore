@@ -35,3 +35,6 @@ train.log
 Thumbs.db
 .DS_Store
 __MACOSX/
+
+# Laptop test venv (torch-free)
+.venv-laptop/

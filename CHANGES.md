@@ -432,3 +432,15 @@ Rules ("wins" = Sm or wFm beyond noise on >= 3 of 4 sets, as section 16):
   R10 not over R0, R7 wins over R10         -> "needs_both": gain needs CamoXpert network + objective together.
   R10 not over R0, R7 not over R10          -> "inconclusive" at this noise level.
 ("hurts" is checked first.) Reported whatever it shows; seed_analysis.py computes it (tests: test_seed_analysis.py).
+
+## 18. Paper tools on the laptop (2026-12-02, Claude Code; no training/eval code touched)
+These changes do not affect any trained model or any eval JSON; they only read result files.
+* `tools/make_tables.py`: the table logic moved into `build_table(spec, base_dir)` so it can be tested without
+  the CLI (CLI unchanged). New: `MODES = (single, single_logitup, tta)` with a clear error for any other mode
+  (a typo used to fail later with a missing-file error); a row may set its own `"mode"` (needed for the protocol
+  table T2, which shows probability- and logit-upsampling rows side by side); `"show_range": true` prints the seed
+  range (max - min) after the mean, because CHANGES 13 judges differences by the range, not the standard
+  deviation. Each row's mode is written into the .tex comment header. Tests: `tests/test_make_tables.py`
+  (torch-free, 6 tests). Note: `"mode": "single_logitup"` already worked before (the file name is built from the
+  mode); the test now pins it.
+* `.gitignore`: `.venv-laptop/` (torch-free test environment on the laptop).
