@@ -455,3 +455,6 @@ These changes do not affect any trained model or any eval JSON; they only read r
   from settings. Tests: `tests/test_check_manuscript.py` (torch-free, 15 tests).
   First run on paper_v2 (2026-12-02): 25 hyper-parameter tokens -> numbers_allow.txt (each with its code source);
   remaining: keywords and highlights still empty (task C21).
+* `tools/make_tables.py` (2nd change, same day): `"range_digits"` (ranges below 0.0005 printed as "(0.000)" with 3
+  decimals, which hides the real spread) and `"marks": false` (bold "best" would highlight gaps that the seed rule
+  calls ties). Tests: 2 more in tests/test_make_tables.py. Paper table specs: paper_v2/tables/specs/*.json.

@@ -16,7 +16,9 @@ Spec file (JSON):
   ]
 }
 * "runs": several run directories = several seeds -> the mean is shown, plus "(range)" if "show_range": true
-  (range = max - min over the seeds, the noise yardstick of CHANGES 13) or "+-std" if "show_std": true.
+  (range = max - min over the seeds, the noise yardstick of CHANGES 13; "range_digits" sets its decimals, default
+  "digits") or "+-std" if "show_std": true. "marks": false turns off bold best / underlined second (use it where
+  the pre-declared seed rule, not the column maximum, decides what is better).
   A row may set its own "mode" (e.g. "single" next to "single_logitup" rows for the protocol table).
   The number of runs and the mode are written to a comment in the .tex file.
 * "external": numbers published by other papers, entered ONCE in a JSON file together with
@@ -108,7 +110,7 @@ def build_table(spec, base_dir, spec_path=None):
     cells = [[""] * len(cols) for _ in rows]
     for j, (ds, m) in enumerate(cols):
         means = [None if r[ds][m][0] is None else round(r[ds][m][0], digits) for r in rows]
-        marks = rank_marks(means, m in LOWER_IS_BETTER)
+        marks = rank_marks(means, m in LOWER_IS_BETTER) if spec.get("marks", True) else [""] * len(rows)
         for i, r in enumerate(rows):
             mean, std, _, rng = r[ds][m]
             if mean is None:
@@ -116,7 +118,8 @@ def build_table(spec, base_dir, spec_path=None):
                 continue
             txt = f"{mean:.{digits}f}"
             if spec.get("show_range") and rng is not None:
-                txt += rf"{{\scriptsize\,({rng:.{digits}f})}}"
+                rd = spec.get("range_digits", digits)
+                txt += rf"{{\scriptsize\,({rng:.{rd}f})}}"
             if spec.get("show_std") and std is not None:
                 txt += rf"{{\scriptsize$\pm${std:.{digits}f}}}"
             if marks[i] == "best":

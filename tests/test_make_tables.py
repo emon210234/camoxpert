@@ -75,3 +75,18 @@ def test_best_mae_is_lowest(tmp_path):
     tex = MT.build_table(spec_for([{"label": "A", "runs": [a]}, {"label": "B", "runs": [b]}]), str(tmp_path))
     assert r"\textbf{0.040}" in tex
     assert r"\underline{0.050}" in tex
+
+
+def test_range_digits_can_exceed_mean_digits(tmp_path):
+    runs = [make_run(tmp_path, f"s{i}", "single_logitup", sm=0.8, mae=v) for i, v in enumerate([0.0421, 0.0423, 0.0424])]
+    spec = spec_for([{"label": "A", "runs": runs}], show_range=True, range_digits=4)
+    line = next(ln for ln in MT.build_table(spec, str(tmp_path)).splitlines() if ln.startswith("A &"))
+    assert "0.042" in line and "(0.0003)" in line
+
+
+def test_marks_off_removes_bold_and_underline(tmp_path):
+    a = make_run(tmp_path, "a", "single_logitup", sm=0.8, mae=0.040)
+    b = make_run(tmp_path, "b", "single_logitup", sm=0.7, mae=0.050)
+    spec = spec_for([{"label": "A", "runs": [a]}, {"label": "B", "runs": [b]}], marks=False)
+    tex = MT.build_table(spec, str(tmp_path))
+    assert r"\textbf" not in tex and r"\underline" not in tex
