@@ -168,3 +168,30 @@ def test_r10_transfers_end_to_end(tmp_path):
     assert rep["r10"]["r7_vs_r10"]["overall"] == "tie"
     assert rep["r10"]["outcome"] == "transfers"
     assert "Outcome: **transfers**" in S.to_markdown(rep)
+
+
+def _base_groups(tmp_path):
+    return {
+        "R0": [make_run(tmp_path, f"r0s{i}", 0.80 + 0.001 * i, 0.80) for i in range(3)],   # Sm range .002
+        "R7": [make_run(tmp_path, f"r7s{i}", 0.80, 0.80) for i in range(3)],
+        "R8": [make_run(tmp_path, "r8", 0.80, 0.80)],
+        "R9": [make_run(tmp_path, "r9", 0.80, 0.80)],
+    }
+
+
+def test_r5_vs_r0_uses_larger_seed_range_and_overall_rule(tmp_path):
+    """CHANGES 14: R5 vs R0 follows the section-13 rule (noise = larger of the two seed ranges)."""
+    g = _base_groups(tmp_path)
+    # R5 Sm range .010 (> R0 .002). Gap on sets 0-2 = .812 - .801 = .011 > .010 -> R5; set 3 gap .008 -> tie.
+    sm = [[0.807, 0.807, 0.807, 0.804], [0.812, 0.812, 0.812, 0.809], [0.817, 0.817, 0.817, 0.814]]
+    g["R5"] = [make_run(tmp_path, f"r5s{i}", sm[i], 0.80) for i in range(3)]
+    rep = S.analyse(g, "single_logitup")
+    r = rep["r5_vs_r0"]
+    assert r["table"]["CAMO"]["Sm"]["noise"] == pytest.approx(0.010)
+    assert [r["table"][ds]["Sm"]["verdict"] for ds in SETS] == ["a", "a", "a", "tie"]
+    assert r["sets_won"]["R5"]["Sm"] == 3 and r["overall"] == "R5"
+    assert "R5 vs R0" in S.to_markdown(rep)
+
+
+def test_r5_vs_r0_absent_without_r5(tmp_path):
+    assert "r5_vs_r0" not in S.analyse(_base_groups(tmp_path), "single_logitup")

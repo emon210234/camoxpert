@@ -487,3 +487,26 @@ ocite and
   as columns). The 16-column "wide" layout had to be shrunk to about half size to fit one text column and was not
   readable. Default stays "wide"; an unknown layout is an error. Tests: 2 more in tests/test_make_tables.py (10).
   Paper specs now use by_dataset, 4 decimals (prose gaps are quoted at 4 decimals) and short row labels.
+
+## 19. After P4b (2026-12-08, Claude Code; no training/eval code touched)
+P4b copied to the laptop (R11-R14 s0, R5 s1/s2: JSON + logs). Integrity (_workspace/scripts/integrity_p4b.py):
+60,600 iterations each; eval checkpoint sha256 = train_summary sha256 for both protocols; train fingerprint and the
+four test fingerprints equal R7 s0's; all six at commit 39292a7 (clean), whose training code equals 4a7ef07 (only
+configs r11-r14 added). Configs differ from their twin only in the intended keys: R11 use_scan; R12 use_moe + aux 0;
+R13 asw; R14 brm + edge 0; R5 s1/s2 seed. Resumes: R14 only, after epoch 65 (stopped 2026-12-03 01:26 in epoch 66,
+resumed 2026-12-07 02:11; train.log line 1728), so R14 "hours" 5.10 covers only the part after the resume.
+R5 s1/s2 took 11.39 / 12.40 h against 8.53 h for R5 s0 (same config): do not use them for training time.
+* `tools/seed_analysis.py`: adds R5 vs R0 when an R5 group is given (section 14: "same seed rule as section 13",
+  noise = larger of the two seed ranges); per-set verdicts as declared. Its "overall" label uses the section-16
+  count, which was declared for R7 vs R0 only; the paper says so. R7 vs R0 and R9 vs R8 outputs are unchanged
+  (identical to gate_a_*.json). Tests: 2 more in tests/test_seed_analysis.py.
+* `tools/make_qual_grid.py` (NEW): F4 strips from the saved maps of the picks in _workspace/QUAL_PICKS.md
+  (picks re-drawn with random.Random(20261202) and equal the declared list). Each cell = original file, resized to
+  fit with aspect kept, white padding; no crop, threshold or value change. Tests: tests/test_make_qual_grid.py (6).
+* Results by the declared rules (logits; _workspace/gate_b_pre_r10_single_logitup.md):
+  R5 vs R0: R5 wins Sm on CHAMELEON/COD10K/NC4K, wFm on COD10K/NC4K; R0 wins wFm CAMO and MAE on CAMO/CHAMELEON/NC4K.
+  Ablations (noise = R7 range): helps overall only IoU+SSIM (R9). Scans, MoE, ASW: no set/metric beyond noise.
+  BRM: wFm COD10K only. UAL (R5, 3 seeds): wFm and MAE COD10K/NC4K; Sm rises beyond noise on CHAMELEON only
+  (with seed 0 alone it was 3 sets: the single-seed claim in the draft was corrected).
+* Licence: ZoomNeXt now MIT (Y. Pang, email 2026-12-02). THIRD_PARTY_NOTICES.md updated; LICENSES/ZoomNeXt-MIT.txt
+  and LICENSES/PVTv2-Apache-2.0.txt added (fetched unchanged 2026-12-08). Our own top-level licence: author decision.

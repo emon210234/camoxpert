@@ -17,6 +17,7 @@ Rules (copied from CHANGES.md; the code below is the only place they are compute
 * Ablation X (= R7 minus one part) "helps" on a set/metric if R7 beats X; helps overall if that holds for Sm or
   for wFm on >= 3 of 4 sets (15).
 * Branch (16): T if R7 not > R0 overall; else M if decoder credited; else N.
+* R5 vs R0 (14), only if an R5 group is given: section-13 rule, noise = larger of the two seed ranges.
 * R10 (17), only if an R10 group is given: R10 vs R0 (noise = R0 range), R7 vs R10 (noise = max of R7, R0
   ranges), each "overall" by the 3-of-4 rule; outcome from r10_outcome().
 """
@@ -123,6 +124,12 @@ def analyse(groups, mode):
     rep["r7_vs_r0"] = {"table": c, "sets_won": won, "overall": overall(c, "R7", "R0"),
                        "noise_rule": "max(seed range R7, seed range R0)"}
 
+    if "R5" in res:   # CHANGES 14: same seed rule as section 13 (noise = larger of the two seed ranges)
+        c = compare(res["R5"], res["R0"], [res["R5"], res["R0"]])
+        won = {name: {m: sets_won(c, who, m) for m in METRICS} for name, who in (("R5", "a"), ("R0", "b"))}
+        rep["r5_vs_r0"] = {"table": c, "sets_won": won, "overall": overall(c, "R5", "R0"),
+                           "noise_rule": "max(seed range R5, seed range R0)"}
+
     c = compare(res["R9"], res["R8"], [res["R0"]])
     both = {who: sum(all(c[ds][m]["verdict"] == who for m in KEY_METRICS) for ds in DATASETS) for who in ("a", "b")}
     rep["r9_vs_r8"] = {"table": c, "sets_r9_better_sm_and_wfm": both["a"],
@@ -192,6 +199,12 @@ def to_markdown(rep):
            f"Sets where R9 beats R8 on Sm AND wFm: {d['sets_r9_better_sm_and_wfm']}; "
            f"R8 beats R9 on both: {d['sets_r8_better_sm_and_wfm']}. Decoder credited: **{d['decoder_credited']}**", "",
            _table(d["table"], "R9", "R8"), ""]
+    if "r5_vs_r0" in rep:
+        q = rep["r5_vs_r0"]
+        out += [f"## R5 vs R0 (R5 seeds: {len(rep['groups']['R5'])}; noise = larger seed range; CHANGES 14)", "",
+                f"Sets won — R5: Sm {q['sets_won']['R5']['Sm']}, wFm {q['sets_won']['R5']['wFm']}; "
+                f"R0: Sm {q['sets_won']['R0']['Sm']}, wFm {q['sets_won']['R0']['wFm']}. Overall: **{q['overall']}**", "",
+                _table(q["table"], "R5", "R0"), ""]
     if "r10" in rep:
         t = rep["r10"]
         out += ["## R10: ZoomNeXt-B5 + IoU/SSIM (CHANGES 17)", "",
