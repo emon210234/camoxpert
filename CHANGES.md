@@ -510,3 +510,21 @@ R5 s1/s2 took 11.39 / 12.40 h against 8.53 h for R5 s0 (same config): do not use
   (with seed 0 alone it was 3 sets: the single-seed claim in the draft was corrected).
 * Licence: ZoomNeXt now MIT (Y. Pang, email 2026-12-02). THIRD_PARTY_NOTICES.md updated; LICENSES/ZoomNeXt-MIT.txt
   and LICENSES/PVTv2-Apache-2.0.txt added (fetched unchanged 2026-12-08). Our own top-level licence: author decision.
+
+## 20. After R10 (2026-12-19, Claude Code; no training/eval code touched)
+* R10 integrity (_workspace/scripts/integrity_r10.py): 60,600 iterations, commit d9a638d clean (training code equal
+  to 39292a7: only configs/r10 added), train and test fingerprints equal R7 s0's, eval checkpoint sha256 = sha256 of
+  model_final.pth for both protocols, config differs from R0 only in loss.iou, loss.ssim, run_name.
+* R10 history (train.log): a first start on 2026-12-08 stalled in epoch 1 (iteration 380; 5.6 h and 2.5 h gaps) and
+  was stopped without a checkpoint; a fresh start from iteration 1, same seed, ran 2026-12-09 12:10-19:48 (7.63 h)
+  without interruption. On 2026-12-18 a `--resume` of the finished run did 0 iterations, re-saved model_final.pth
+  from last.pth (VM check: torch.equal) and overwrote train_summary.json. That file is kept as
+  train_summary_resume0.json; train_summary.json was rebuilt on the laptop (hours from train.log line 3174, peak =
+  max gpu_gb of the 2nd start in train_log.jsonl, sha256 from the VM; key "rebuilt" says so).
+* Outcome by section 17 (_workspace/gate_b_single_logitup.md): R10 > R0 overall (wFm on 4/4 sets, Sm COD10K/NC4K);
+  R7 vs R10 tie (no Sm/wFm gap beyond noise) -> "transfers". Probs: R10 > R0 and R10 > R7 (wFm 4/4) -> also
+  "transfers". Pre-R10 parts of the analysis are identical to gate_b_pre_r10_*.json (only the path prefix differs).
+* Profiling (2026-12-18): params and GFLOPs are usable; speed is not yet: R7 measured 267 ms/image while R5 (same
+  network) measured 132 ms on 2026-11-27 with the same tool (unchanged since 9632084). Speed is re-measured on an
+  idle VM before it enters the paper.
+* LICENSE (MIT, author decision 2026-12-19) for our own code; third-party files keep their licences (README note).

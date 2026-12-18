@@ -10,6 +10,9 @@ https://github.com/lartpang/ZoomNeXt). The PVTv2 backbone file, the basic ops an
 baseline network are copied from it (see `THIRD_PARTY_NOTICES.md`). Please cite ZoomNeXt and
 PVTv2 if you use this code.
 
+**Licence.** Our own code is released under the MIT License (`LICENSE`). Files taken from ZoomNeXt
+and PVTv2 keep their original licences and notices (`THIRD_PARTY_NOTICES.md`, `LICENSES/`).
+
 ## Models
 
 | Name in the paper | Config | What it is |
