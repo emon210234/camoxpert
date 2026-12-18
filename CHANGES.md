@@ -528,3 +528,10 @@ R5 s1/s2 took 11.39 / 12.40 h against 8.53 h for R5 s0 (same config): do not use
   network) measured 132 ms on 2026-11-27 with the same tool (unchanged since 9632084). Speed is re-measured on an
   idle VM before it enters the paper.
 * LICENSE (MIT, author decision 2026-12-19) for our own code; third-party files keep their licences (README note).
+* `tools/make_tables.py` (same day): new `"layout": "profile"` for the efficiency table T5 (rows list the repeated
+  profile_model.py JSONs of one model; prints params, decoder params, GFLOPs and the median fp32 time with min--max;
+  refuses repeats whose params/GFLOPs differ). `load_profile_row()` is also used by _workspace/scripts/efficiency.py
+  for the numbers in the prose, so table and text come from one computation. Tests: 3 more in tests/test_make_tables.py.
+* Speed (profile_rep1-3, idle VM after reboot, 2026-12-19): median fp32 ms R0 101.1, R8 134.0, R7 134.8, R5 126.6;
+  ranges up to 54.4 ms (R8). R7 slower than R0 in each repeat. The paper reports the times with ranges and claims only
+  that direction. Earlier sets (2026-12-18 evening: about 2x slower; profile_rerun) are kept but not used.
