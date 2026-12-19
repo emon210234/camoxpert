@@ -17,11 +17,15 @@ and PVTv2 keep their original licences and notices (`THIRD_PARTY_NOTICES.md`, `L
 
 | Name in the paper | Config | What it is |
 |---|---|---|
-| CamoXpert-Base | `configs/r1_camoxpert_base.py` | PVTv2-B5 + scan/MoE fusion decoder, BCE + MoE balance loss |
-| CamoXpert | `configs/r5_camoxpert.py` | Base + ASW + BRM, BCE + IoU + SSIM + edge loss |
-| CamoXpert-PR | `configs/r6_camoxpert_pr.py` | CamoXpert + 2-step progressive refinement |
-| ZoomNeXt-B5 (our pipeline) | `configs/r0_zoomnext_b5.py` | upstream ZoomNeXt network and loss, trained with our protocol |
-| ablations | `configs/r2_*.py`, `r3_*.py`, `r4_*.py`, `r1a_*.py`, `r1b_*.py` | one component at a time |
+| ZoomNeXt (R0) | `configs/r0_zoomnext_b5.py` | baseline: upstream ZoomNeXt network and loss, trained with our protocol |
+| CamoXpert (R7) | `configs/r7_camoxpert_ual.py` | our network, full objective (BCE + IoU + SSIM + UAL + edge + balance) |
+| CamoXpert without UAL (R5) | `configs/r5_camoxpert.py` | first version of CamoXpert |
+| ZoomNeXt + ASW + BRM (R8) | `configs/r8_zoomnext_asw_brm.py` | two of our modules in the baseline |
+| CamoXpert with the R8 loss (R9) | `configs/r9_camoxpert_r8loss.py` | our network without IoU and SSIM |
+| ZoomNeXt + IoU + SSIM (R10) | `configs/r10_zoomnext_iou_ssim.py` | baseline with our two loss terms |
+| ablations (R11-R14) | `configs/r11_*.py` to `configs/r14_*.py` | R7 without GRU scans, MoE, ASW, BRM |
+
+The configs R1-R4 and R6 belong to an earlier plan. They were never trained (only short timing tests) and are not in the paper.
 
 All runs share the protocol in `configs/_base.py`; only the model and loss differ.
 

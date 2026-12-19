@@ -550,3 +550,4 @@ Known when this is written: every result of R0, R5, R7 (seeds 0-2), R8, R9, R10,
   verdict is "mixed". Before, the code returned the first model it checked. This is added after the results are known.
   It changes one verdict: R5 vs R0 under probability upsampling, from "R5" to "mixed".
 * seed_analysis.py implements both points (3 new tests). No training or evaluation code is touched.
+* README: the model table now uses the paper's names (CamoXpert = R7, not R5) and says that R1-R4 and R6 were not trained.
