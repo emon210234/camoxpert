@@ -195,3 +195,25 @@ def test_r5_vs_r0_uses_larger_seed_range_and_overall_rule(tmp_path):
 
 def test_r5_vs_r0_absent_without_r5(tmp_path):
     assert "r5_vs_r0" not in S.analyse(_base_groups(tmp_path), "single_logitup")
+
+
+def test_overall_is_mixed_when_both_models_meet_the_condition(tmp_path):
+    """CHANGES 21: a wins Sm on 4 sets and b wins wFm on 4 sets -> neither is better overall."""
+    g = _base_groups(tmp_path)
+    g["R5"] = [make_run(tmp_path, f"r5s{i}", 0.85, 0.75) for i in range(3)]
+    assert S.analyse(g, "single_logitup")["r5_vs_r0"]["overall"] == "mixed"
+
+
+def test_r10_outcome_is_mixed_when_a_comparison_is_mixed():
+    assert S.r10_outcome("mixed", "tie") == "mixed"
+    assert S.r10_outcome("R10", "mixed") == "mixed"
+
+
+def test_r10_with_three_seeds_uses_its_own_range_too(tmp_path):
+    """CHANGES 21: noise = larger seed range of the two compared models (R0 range .002, R10 range .030)."""
+    g = _gate_a_groups(tmp_path)
+    g["R10"] = [make_run(tmp_path, f"r10s{i}", 0.80 + 0.015 * i, 0.80) for i in range(3)]
+    rep = S.analyse(g, "single_logitup")["r10"]
+    assert rep["r10_vs_r0"]["table"]["CAMO"]["Sm"]["noise"] == pytest.approx(0.030)
+    assert rep["r7_vs_r10"]["table"]["CAMO"]["Sm"]["noise"] == pytest.approx(0.030)
+    assert rep["r10_vs_r0"]["overall"] == "tie"

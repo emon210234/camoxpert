@@ -535,3 +535,18 @@ R5 s1/s2 took 11.39 / 12.40 h against 8.53 h for R5 s0 (same config): do not use
 * Speed (profile_rep1-3, idle VM after reboot, 2026-12-19): median fp32 ms R0 101.1, R8 134.0, R7 134.8, R5 126.6;
   ranges up to 54.4 ms (R8). R7 slower than R0 in each repeat. The paper reports the times with ranges and claims only
   that direction. Earlier sets (2026-12-18 evening: about 2x slower; profile_rerun) are kept but not used.
+
+## 21. R10 seeds 1 and 2; "mixed" in the overall rule (2026-12-19, declared BEFORE R10 s1/s2 are trained)
+Why: an independent review of the manuscript (_workspace/FINAL_REVIEW.md) showed that the main conclusion rests on one
+R10 seed, and that comparing one run with a seed mean is a loose test. Seed 0 against seed 0, R10's wFm gains over R0
+exceed R0's seed range on all four sets, but its Sm gains on COD10K and NC4K do not.
+Known when this is written: every result of R0, R5, R7 (seeds 0-2), R8, R9, R10, R11-R14 (seed 0), both protocols.
+* Runs: configs/r10_zoomnext_iou_ssim.py unchanged, seeds 1 and 2 (tools/run_chain_r10.ps1), both protocols.
+* Rule with three seeds = section 13: noise = larger seed range of the TWO COMPARED models (R10 vs R0: R10, R0; R7 vs
+  R10: R7, R10). R10 no longer borrows R0's range. Overall = 3 of 4 sets on Sm or wFm (section 16); outcome table of
+  section 17. Primary protocol: logits. The new result replaces the single-seed one in the main text whatever it shows;
+  the single-seed outcome ("transfers") stays recorded in section 20. No further R10 seeds are added afterwards.
+* Clarification of section 16: if BOTH models meet the 3-of-4 condition (one on Sm, the other on wFm), the overall
+  verdict is "mixed". Before, the code returned the first model it checked. This is added after the results are known.
+  It changes one verdict: R5 vs R0 under probability upsampling, from "R5" to "mixed".
+* seed_analysis.py implements both points (3 new tests). No training or evaluation code is touched.

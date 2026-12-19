@@ -20,6 +20,8 @@ Rules (copied from CHANGES.md; the code below is the only place they are compute
 * R5 vs R0 (14), only if an R5 group is given: section-13 rule, noise = larger of the two seed ranges.
 * R10 (17), only if an R10 group is given: R10 vs R0 (noise = R0 range), R7 vs R10 (noise = max of R7, R0
   ranges), each "overall" by the 3-of-4 rule; outcome from r10_outcome().
+* With R10 seeds 0-2 (21): noise = larger seed range of the two compared models. "mixed" (21): both models meet
+  the 3-of-4 condition, so neither is better overall.
 """
 
 import argparse
@@ -98,15 +100,17 @@ def sets_won(cmp, who, metric):
 
 
 def overall(cmp, a_name, b_name):
-    """a_name / b_name if it wins Sm or wFm on >= 3 of 4 sets (a checked first), else "tie" (CHANGES 16)."""
-    for name, who in ((a_name, "a"), (b_name, "b")):
-        if any(sets_won(cmp, who, m) >= 3 for m in KEY_METRICS):
-            return name
-    return "tie"
+    """a_name / b_name if only that model wins Sm or wFm on >= 3 of 4 sets (CHANGES 16); "mixed" if both do
+    (CHANGES 21), else "tie"."""
+    won = [name for name, who in ((a_name, "a"), (b_name, "b"))
+           if any(sets_won(cmp, who, m) >= 3 for m in KEY_METRICS)]
+    return "mixed" if len(won) == 2 else won[0] if won else "tie"
 
 
 def r10_outcome(r10_vs_r0, r7_vs_r10):
-    """CHANGES 17 outcome table. Inputs are overall() results."""
+    """CHANGES 17 outcome table ("mixed": CHANGES 21). Inputs are overall() results."""
+    if "mixed" in (r10_vs_r0, r7_vs_r10):
+        return "mixed"
     if r10_vs_r0 == "R0":
         return "hurts"
     if r10_vs_r0 == "R10":
@@ -149,12 +153,13 @@ def analyse(groups, mode):
                                   "noise_rule": "seed range R7"}
 
     if "R10" in res:
-        a = compare(res["R10"], res["R0"], [res["R0"]])
-        b = compare(res["R7"], res["R10"], [res["R7"], res["R0"]])
+        seeds = len(res["R10"]) > 1   # CHANGES 21: with its own seeds, R10 no longer borrows R0's range
+        a = compare(res["R10"], res["R0"], [res["R10"], res["R0"]] if seeds else [res["R0"]])
+        b = compare(res["R7"], res["R10"], [res["R7"], res["R10"] if seeds else res["R0"]])
         rep["r10"] = {
-            "r10_vs_r0": {"table": a, "overall": overall(a, "R10", "R0"), "noise_rule": "seed range R0"},
+            "r10_vs_r0": {"table": a, "overall": overall(a, "R10", "R0"), "noise_rule": "max(seed range R10, seed range R0)" if seeds else "seed range R0"},
             "r7_vs_r10": {"table": b, "overall": overall(b, "R7", "R10"),
-                          "noise_rule": "max(seed range R7, seed range R0)"},
+                          "noise_rule": f"max(seed range R7, seed range {'R10' if seeds else 'R0'})"},
         }
         rep["r10"]["outcome"] = r10_outcome(rep["r10"]["r10_vs_r0"]["overall"], rep["r10"]["r7_vs_r10"]["overall"])
 
@@ -210,8 +215,8 @@ def to_markdown(rep):
         out += ["## R10: ZoomNeXt-B5 + IoU/SSIM (CHANGES 17)", "",
                 f"R10 vs R0 overall: **{t['r10_vs_r0']['overall']}**; R7 vs R10 overall: **{t['r7_vs_r10']['overall']}**. "
                 f"Outcome: **{t['outcome']}**", "",
-                "### R10 vs R0 (noise = R0 seed range)", "", _table(t["r10_vs_r0"]["table"], "R10", "R0"), "",
-                "### R7 vs R10 (noise = larger of R7, R0 seed ranges)", "", _table(t["r7_vs_r10"]["table"], "R7", "R10"), ""]
+                f"### R10 vs R0 (noise = {t['r10_vs_r0']['noise_rule']})", "", _table(t["r10_vs_r0"]["table"], "R10", "R0"), "",
+                f"### R7 vs R10 (noise = {t['r7_vs_r10']['noise_rule']})", "", _table(t["r7_vs_r10"]["table"], "R7", "R10"), ""]
     if rep["ablations"]:
         out += ["## Leave-one-out vs R7 (single-seed ablations; noise = R7 seed range)", "",
                 "| run | removed | sets where removal lowers Sm / wFm | raises Sm / wFm | helps overall |",
