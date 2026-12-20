@@ -551,3 +551,15 @@ Known when this is written: every result of R0, R5, R7 (seeds 0-2), R8, R9, R10,
   It changes one verdict: R5 vs R0 under probability upsampling, from "R5" to "mixed".
 * seed_analysis.py implements both points (3 new tests). No training or evaluation code is touched.
 * README: the model table now uses the paper's names (CamoXpert = R7, not R5) and says that R1-R4 and R6 were not trained.
+
+## 22. After R10 seeds 1 and 2: the outcome is "inconclusive" (2026-12-21, Claude Code; no training/eval code touched)
+* Integrity (_workspace/scripts/integrity_r10.py, now for seeds 0-2): s1 and s2 have 60,600 iterations, commit 4133b7f clean
+  (src, configs, train.py and eval.py equal to d9a638d, the commit of s0), train and test fingerprints equal to R7 s0's, eval
+  sha256 = model_final sha256 in both protocols; configs differ from R0's twin seed only in loss.iou, loss.ssim, run_name.
+* s2 stalled in epoch 105 (last line 2026-12-20 16:12) and was resumed at 23:04 from the epoch-104 checkpoint. The paper
+  lists it with the other resumed runs. `hours` in its train_summary.json (1.03) covers only the part after the resume.
+* Outcome by sections 17 and 21 (_workspace/gate_b_single_logitup.md): R10 vs R0 tie (Sm and wFm on COD10K and NC4K, 2 of 4
+  sets); R7 vs R10 tie (R7 ahead only in Sm on COD10K, .0023 > .0016) -> "inconclusive". Probs: R10 vs R0 tie (same two
+  sets), R10 better than R7 (wFm 4/4) -> "inconclusive". This replaces "transfers" (section 20) in the paper, as declared.
+* Why it changed: R10's own seed range on CAMO (.0040) and CHAMELEON (.0132) in wFm is larger than R0's (.0027, .0034).
+* review_numbers.py: R5 vs R10 now uses the larger of the R5 and R10 ranges (before: R5 and R0) -> "mixed" by section 21.
