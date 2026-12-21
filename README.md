@@ -29,6 +29,13 @@ The configs R1-R4 and R6 belong to an earlier plan. They were never trained (onl
 
 All runs share the protocol in `configs/_base.py`; only the model and loss differ.
 
+## Trained weights, logs and results
+
+All 18 runs of the paper are on Zenodo: https://doi.org/10.5281/zenodo.25461684 (one zip per run with
+`model_final.pth`, the configuration, the training log and the evaluation JSON; `SHA256SUMS.txt` lists the hashes).
+Use `model_final.pth`: the last checkpoint of the fixed schedule, not selected on test data. Its SHA-256 equals
+`checkpoint_sha256` in the run's evaluation JSON.
+
 ## Install (Windows or Linux, NVIDIA GPU)
 
 Requires [uv](https://docs.astral.sh/uv/). From the repository folder:
